@@ -1,0 +1,139 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "User preferences and Voxa studio defaults.",
+      "type": "object",
+      "properties": {
+        "displayName": { "type": "string", "description": "User display name" },
+        "defaultVideoOn": { "type": "boolean", "description": "Whether calls start with video enabled by default" },
+        "defaultSpeechRate": { "type": "number", "description": "Default TTS speech rate between 0.7 and 1.5" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["displayName", "defaultVideoOn", "defaultSpeechRate", "createdAt", "updatedAt"]
+    },
+    "Agent": {
+      "title": "Agent",
+      "description": "Custom AI agent persona (up to 20 per user).",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "Agent name" },
+        "roleCategory": {
+          "type": "string",
+          "enum": ["FRIEND", "COMPANY", "COACH", "TUTOR", "DEVELOPER", "CREATIVE", "SUPPORT", "PLANNER", "WELLNESS", "CUSTOM"]
+        },
+        "tagline": { "type": "string", "description": "Short role description" },
+        "personaPrompt": { "type": "string", "description": "System prompt instructions" },
+        "companyName": { "type": "string", "description": "Optional company name for Company mode agents" },
+        "voiceStyle": {
+          "type": "string",
+          "enum": ["NOVA", "ORION", "LYRA", "ATLAS", "PULSE", "SERENE"]
+        },
+        "colorToken": {
+          "type": "string",
+          "enum": ["CYAN", "INDIGO", "CORAL", "EMERALD", "AMBER", "VIOLET"]
+        },
+        "videoDefault": { "type": "boolean", "description": "Whether calls to this agent default to video on" },
+        "greeting": { "type": "string", "description": "Opening line spoken on answer or scheduled call" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["name", "roleCategory", "tagline", "personaPrompt", "voiceStyle", "colorToken", "videoDefault", "greeting", "createdAt", "updatedAt"]
+    },
+    "CallSchedule": {
+      "title": "CallSchedule",
+      "description": "Scheduled automatic incoming AI call.",
+      "type": "object",
+      "properties": {
+        "agentId": { "type": "string", "description": "Linked agent document ID" },
+        "agentName": { "type": "string", "description": "Denormalized agent name" },
+        "title": { "type": "string", "description": "Schedule label" },
+        "topic": { "type": "string", "description": "Opening call agenda or prompt" },
+        "hour": { "type": "integer", "description": "Hour 0-23" },
+        "minute": { "type": "integer", "description": "Minute 0-59" },
+        "daysOfWeek": { "type": "array", "description": "1=Mon .. 7=Sun (empty means once)" },
+        "callMode": { "type": "string", "enum": ["VOICE", "VIDEO"] },
+        "enabled": { "type": "boolean", "description": "Whether alarm is active" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["agentId", "agentName", "title", "topic", "hour", "minute", "daysOfWeek", "callMode", "enabled", "createdAt", "updatedAt"]
+    },
+    "AgentTask": {
+      "title": "AgentTask",
+      "description": "AI-delegated task and generated deliverable.",
+      "type": "object",
+      "properties": {
+        "agentId": { "type": "string", "description": "Assigned agent document ID" },
+        "agentName": { "type": "string", "description": "Assigned agent name" },
+        "title": { "type": "string", "description": "Task title" },
+        "prompt": { "type": "string", "description": "Original instruction given by user" },
+        "status": { "type": "string", "enum": ["PENDING", "RUNNING", "COMPLETED", "FAILED"] },
+        "summary": { "type": "string", "description": "Executive summary from Gemini" },
+        "deliverable": { "type": "string", "description": "Detailed completed work output" },
+        "steps": { "type": "array", "description": "Actionable checklist steps (max 20)" },
+        "completedSteps": { "type": "array", "description": "Indices of completed checklist steps (max 20)" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["agentId", "agentName", "title", "prompt", "status", "summary", "deliverable", "steps", "completedSteps", "createdAt", "updatedAt"]
+    },
+    "ConversationThread": {
+      "title": "ConversationThread",
+      "description": "History entry for a voice call, video call, or chat session.",
+      "type": "object",
+      "properties": {
+        "agentId": { "type": "string", "description": "Linked agent document ID" },
+        "agentName": { "type": "string", "description": "Denormalized agent name" },
+        "roleCategory": { "type": "string", "description": "Agent role category" },
+        "mode": { "type": "string", "enum": ["VOICE", "VIDEO", "CHAT"] },
+        "title": { "type": "string", "description": "Thread title" },
+        "lastMessage": { "type": "string", "description": "Latest message preview" },
+        "durationSeconds": { "type": "integer", "description": "Total call duration in seconds" },
+        "messageCount": { "type": "integer", "description": "Number of messages in thread" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["agentId", "agentName", "roleCategory", "mode", "title", "lastMessage", "durationSeconds", "messageCount", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Single message inside a conversation thread.",
+      "type": "object",
+      "properties": {
+        "sender": { "type": "string", "enum": ["USER", "AGENT"] },
+        "content": { "type": "string", "description": "Message text" },
+        "hasImage": { "type": "boolean", "description": "Whether a live camera frame was shared with this turn" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["sender", "content", "hasImage", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "UserProfile" },
+      "description": "User profile preferences document."
+    },
+    "/users/{userId}/agents/{agentId}": {
+      "schema": { "$ref": "Agent" },
+      "description": "User's custom AI agents (up to 20 enforced by app)."
+    },
+    "/users/{userId}/schedules/{scheduleId}": {
+      "schema": { "$ref": "CallSchedule" },
+      "description": "Scheduled automatic AI calls."
+    },
+    "/users/{userId}/tasks/{taskId}": {
+      "schema": { "$ref": "AgentTask" },
+      "description": "Delegated AI tasks and deliverables."
+    },
+    "/users/{userId}/threads/{threadId}": {
+      "schema": { "$ref": "ConversationThread" },
+      "description": "Chat and voice/video call history threads."
+    },
+    "/users/{userId}/threads/{threadId}/messages/{messageId}": {
+      "schema": { "$ref": "ChatMessage" },
+      "description": "Individual transcript messages within a thread."
+    }
+  }
+}

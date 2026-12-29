@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">Voxa</string>
+    <string name="sign_in_google">Continue with Google</string>
+    <string name="tab_live">Live</string>
+    <string name="tab_agents">Agents</string>
+    <string name="tab_schedule">Schedule</string>
+    <string name="tab_tasks">Tasks</string>
+    <string name="tab_history">History</string>
+</resources>

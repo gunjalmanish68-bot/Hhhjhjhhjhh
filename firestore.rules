@@ -1,0 +1,207 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core helper primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidRoleCategory(value) {
+      return value in ['FRIEND', 'COMPANY', 'COACH', 'TUTOR', 'DEVELOPER', 'CREATIVE', 'SUPPORT', 'PLANNER', 'WELLNESS', 'CUSTOM'];
+    }
+
+    function isValidVoiceStyle(value) {
+      return value in ['NOVA', 'ORION', 'LYRA', 'ATLAS', 'PULSE', 'SERENE'];
+    }
+
+    function isValidColorToken(value) {
+      return value in ['CYAN', 'INDIGO', 'CORAL', 'EMERALD', 'AMBER', 'VIOLET'];
+    }
+
+    function isValidUserProfile(data) {
+      return data.displayName is string && data.displayName.size() >= 0 && data.displayName.size() <= 80 &&
+             data.defaultVideoOn is bool &&
+             (data.defaultSpeechRate is float || data.defaultSpeechRate is int) &&
+             data.defaultSpeechRate >= 0.7 && data.defaultSpeechRate <= 1.5;
+    }
+
+    function isValidAgent(data) {
+      return data.name is string && data.name.size() >= 1 && data.name.size() <= 40 &&
+             data.roleCategory is string && isValidRoleCategory(data.roleCategory) &&
+             data.tagline is string && data.tagline.size() >= 0 && data.tagline.size() <= 120 &&
+             data.personaPrompt is string && data.personaPrompt.size() >= 1 && data.personaPrompt.size() <= 2000 &&
+             (!('companyName' in data) || (data.companyName is string && data.companyName.size() <= 80)) &&
+             data.voiceStyle is string && isValidVoiceStyle(data.voiceStyle) &&
+             data.colorToken is string && isValidColorToken(data.colorToken) &&
+             data.videoDefault is bool &&
+             data.greeting is string && data.greeting.size() >= 1 && data.greeting.size() <= 300;
+    }
+
+    function isValidSchedule(data) {
+      return data.agentId is string && isValidId(data.agentId) &&
+             data.agentName is string && data.agentName.size() >= 1 && data.agentName.size() <= 40 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 80 &&
+             data.topic is string && data.topic.size() >= 0 && data.topic.size() <= 400 &&
+             data.hour is int && data.hour >= 0 && data.hour <= 23 &&
+             data.minute is int && data.minute >= 0 && data.minute <= 59 &&
+             data.daysOfWeek is list && data.daysOfWeek.size() <= 7 &&
+             (data.daysOfWeek.size() == 0 || (data.daysOfWeek[0] is int && data.daysOfWeek[0] >= 1 && data.daysOfWeek[0] <= 7)) &&
+             data.callMode in ['VOICE', 'VIDEO'] &&
+             data.enabled is bool;
+    }
+
+    function isValidTask(data) {
+      return data.agentId is string && isValidId(data.agentId) &&
+             data.agentName is string && data.agentName.size() >= 1 && data.agentName.size() <= 40 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.prompt is string && data.prompt.size() >= 1 && data.prompt.size() <= 2000 &&
+             data.status in ['PENDING', 'RUNNING', 'COMPLETED', 'FAILED'] &&
+             data.summary is string && data.summary.size() <= 600 &&
+             data.deliverable is string && data.deliverable.size() <= 12000 &&
+             data.steps is list && data.steps.size() <= 20 &&
+             (data.steps.size() == 0 || data.steps[0] is string) &&
+             data.completedSteps is list && data.completedSteps.size() <= 20 &&
+             (data.completedSteps.size() == 0 || data.completedSteps[0] is int);
+    }
+
+    function isValidThread(data) {
+      return data.agentId is string && isValidId(data.agentId) &&
+             data.agentName is string && data.agentName.size() >= 1 && data.agentName.size() <= 40 &&
+             data.roleCategory is string && isValidRoleCategory(data.roleCategory) &&
+             data.mode in ['VOICE', 'VIDEO', 'CHAT'] &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.lastMessage is string && data.lastMessage.size() <= 500 &&
+             data.durationSeconds is int && data.durationSeconds >= 0 && data.durationSeconds <= 86400 &&
+             data.messageCount is int && data.messageCount >= 0 && data.messageCount <= 5000;
+    }
+
+    function isValidMessage(data) {
+      return data.sender in ['USER', 'AGENT'] &&
+             data.content is string && data.content.size() >= 1 && data.content.size() <= 8000 &&
+             data.hasImage is bool;
+    }
+
+    // User profile & preferences
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow create: if isOwner(userId) &&
+                       incoming().keys().hasAll(['displayName', 'defaultVideoOn', 'defaultSpeechRate', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['displayName', 'defaultVideoOn', 'defaultSpeechRate', 'createdAt', 'updatedAt']) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidUserProfile(incoming());
+      allow update: if isOwner(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'defaultVideoOn', 'defaultSpeechRate', 'updatedAt']);
+      allow delete: if isOwner(userId);
+
+      // Custom AI agents (up to 20 enforced in app)
+      match /agents/{agentId} {
+        allow get: if isOwner(userId) && isValidId(agentId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(agentId) &&
+                         incoming().keys().hasAll(['name', 'roleCategory', 'tagline', 'personaPrompt', 'voiceStyle', 'colorToken', 'videoDefault', 'greeting', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['name', 'roleCategory', 'tagline', 'personaPrompt', 'companyName', 'voiceStyle', 'colorToken', 'videoDefault', 'greeting', 'createdAt', 'updatedAt']) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         isValidAgent(incoming());
+        allow update: if isOwner(userId) && isValidId(agentId) &&
+                         isValidAgent(incoming()) &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'roleCategory', 'tagline', 'personaPrompt', 'companyName', 'voiceStyle', 'colorToken', 'videoDefault', 'greeting', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(agentId);
+      }
+
+      // Scheduled automatic calls
+      match /schedules/{scheduleId} {
+        allow get: if isOwner(userId) && isValidId(scheduleId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(scheduleId) &&
+                         incoming().keys().hasAll(['agentId', 'agentName', 'title', 'topic', 'hour', 'minute', 'daysOfWeek', 'callMode', 'enabled', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['agentId', 'agentName', 'title', 'topic', 'hour', 'minute', 'daysOfWeek', 'callMode', 'enabled', 'createdAt', 'updatedAt']) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         isValidSchedule(incoming());
+        allow update: if isOwner(userId) && isValidId(scheduleId) &&
+                         isValidSchedule(incoming()) &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['agentId', 'agentName', 'title', 'topic', 'hour', 'minute', 'daysOfWeek', 'callMode', 'enabled', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(scheduleId);
+      }
+
+      // Delegated AI tasks and deliverables
+      match /tasks/{taskId} {
+        allow get: if isOwner(userId) && isValidId(taskId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(taskId) &&
+                         incoming().keys().hasAll(['agentId', 'agentName', 'title', 'prompt', 'status', 'summary', 'deliverable', 'steps', 'completedSteps', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['agentId', 'agentName', 'title', 'prompt', 'status', 'summary', 'deliverable', 'steps', 'completedSteps', 'createdAt', 'updatedAt']) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         isValidTask(incoming());
+        allow update: if isOwner(userId) && isValidId(taskId) &&
+                         isValidTask(incoming()) &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'prompt', 'status', 'summary', 'deliverable', 'steps', 'completedSteps', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(taskId);
+      }
+
+      // Conversation & call history threads
+      match /threads/{threadId} {
+        allow get: if isOwner(userId) && isValidId(threadId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(threadId) &&
+                         incoming().keys().hasAll(['agentId', 'agentName', 'roleCategory', 'mode', 'title', 'lastMessage', 'durationSeconds', 'messageCount', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['agentId', 'agentName', 'roleCategory', 'mode', 'title', 'lastMessage', 'durationSeconds', 'messageCount', 'createdAt', 'updatedAt']) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         isValidThread(incoming());
+        allow update: if isOwner(userId) && isValidId(threadId) &&
+                         isValidThread(incoming()) &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'lastMessage', 'durationSeconds', 'messageCount', 'mode', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(threadId);
+
+        // Messages inside thread
+        match /messages/{messageId} {
+          allow get: if isOwner(userId) && isValidId(threadId) && isValidId(messageId);
+          allow list: if isOwner(userId) && isValidId(threadId);
+          allow create: if isOwner(userId) && isValidId(threadId) && isValidId(messageId) &&
+                           incoming().keys().hasAll(['sender', 'content', 'hasImage', 'createdAt']) &&
+                           incoming().keys().hasOnly(['sender', 'content', 'hasImage', 'createdAt']) &&
+                           incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                           isValidMessage(incoming());
+          allow delete: if isOwner(userId) && isValidId(threadId) && isValidId(messageId);
+        }
+      }
+    }
+  }
+}

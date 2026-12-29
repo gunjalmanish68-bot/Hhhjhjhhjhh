@@ -1,0 +1,6 @@
+{
+  "name": "Voxa",
+  "description": "Schedule automatic AI voice and video calls, create up to 20 custom agents (Friend, Company, Coach & more), delegate tasks, and keep full conversation history.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
